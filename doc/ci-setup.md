@@ -6,24 +6,17 @@ How to configure the GitHub Actions workflows shipped in `.github/workflows/`.
 
 Set these under **Settings → Secrets and variables → Actions**.
 
-### Application / role credentials (Secrets)
+### Application / role credentials
 
-Mirror the keys in `.env.example`, one per role:
-
-- `LOGIN_URL`, `AFTER_LOGIN_URL`, `AFTER_LOGOUT_URL`, `AUTH_MODE`, `OTP_ENDPOINT` (optional)
-- `STANDARD_USER_USERNAME`, `STANDARD_USER_PASSWORD`
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_TOTP_SEED`
-
-### Slack (Secrets) — pick one style
-
-- Incoming webhook: `SLACK_WEBHOOK_URL`
-- Bot token: `SLACK_AUTH_TOKEN` + `SLACK_CHANNEL_ID`
+SauceDemo uses public demo credentials that are committed in `env/qa.env`, so
+**no application secrets are needed** for CI. (For a real app, provide these as
+secrets instead and keep `env/*.env` out of git — see `.env.example`.)
 
 ### AWS (Secrets + Variables)
 
 - Secret: `AWS_DEPLOY_ROLE_ARN` — IAM role assumed via OIDC.
 - Secret: `GH_DISPATCH_TOKEN` — token with `actions: write` (used by the Lambda to dispatch runs).
-- Variables: `AWS_REGION`, `LAMBDA_CODE_BUCKET`, `REPORT_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `TARGET_ENV` (optional).
+- Variables: `AWS_REGION`, `REPORT_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `LAMBDA_CODE_BUCKET` (only for the scheduler stack).
 
 ### AI PR review (Secret)
 
@@ -32,14 +25,12 @@ Mirror the keys in `.env.example`, one per role:
 
 ## Workflows
 
-| File                              | Trigger                       | Purpose                                    |
-| --------------------------------- | ----------------------------- | ------------------------------------------ |
-| `ci.yml`                          | push / PR to `main`           | type-check, lint, format, smoke            |
-| `slack-report.yml`                | schedule / manual             | run suite, post results to Slack           |
-| `slack-pr-notify.yml`             | PR opened / review requested  | notify Slack                               |
-| `aws-lambda-eventbridge.yml`      | push to infra / manual        | deploy scheduler Lambda + EventBridge rule |
-| `deploy-report-s3-cloudfront.yml` | after Slack Report / manual   | publish HTML report to S3 + CloudFront     |
-| `ai-pr-review.yml`                | PR events / `@claude` mention | AI-assisted PR review                      |
+| File                              | Trigger                       | Purpose                                           |
+| --------------------------------- | ----------------------------- | ------------------------------------------------- |
+| `ci.yml`                          | push / PR to `main`           | type-check, lint, format, smoke                   |
+| `aws-lambda-eventbridge.yml`      | push to infra / manual        | deploy scheduler Lambda + EventBridge rule        |
+| `deploy-report-s3-cloudfront.yml` | schedule / manual             | run suite, publish custom report to S3+CloudFront |
+| `ai-pr-review.yml`                | PR events / `@claude` mention | AI-assisted PR review                             |
 
 ## OIDC for AWS
 

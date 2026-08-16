@@ -19,8 +19,7 @@ TypeScript UI-automation project. Pair this with `CLAUDE.md` (rules) and
 ├── utilities/         # env, session, otp, screenshots, errors
 ├── infra/             # AWS: lambda/ (scheduler) + cloudformation/ (S3+CF, Lambda+EB)
 ├── .github/
-│   ├── scripts/       # postSlackResults.ts
-│   └── workflows/     # ci, slack-report, slack-pr-notify, aws-*, deploy-*, ai-pr-review
+│   └── workflows/     # ci, aws-lambda-eventbridge, deploy-report-s3-cloudfront, ai-pr-review
 ├── playwright.config.ts
 ├── tsconfig.json      # path aliases live here
 └── CLAUDE.md / AGENTS.md / constitution.md
@@ -70,14 +69,13 @@ runs without configuration.
 
 ## 5. Reporting & CI
 
-- `reporters/summaryReporter.ts` writes `summary.json` (counts + failures).
-- `.github/scripts/postSlackResults.ts` reads it and posts to Slack (webhook or
-  bot token). Wired into `slack-report.yml`.
-- `deploy-report-s3-cloudfront.yml` publishes the HTML report to S3 behind
-  CloudFront; the resulting URL can be surfaced back into the Slack message via
-  `REPORT_URL`.
+- `reporters/summaryReporter.ts` writes `summary.json` (counts + per-test rows)
+  and a self-contained `custom-report/index.html` styled HTML report.
+- `deploy-report-s3-cloudfront.yml` runs the suite, assembles the custom report
+  (with the full Playwright report under `/playwright/`), and publishes it to S3
+  behind CloudFront.
 - `aws-lambda-eventbridge.yml` deploys `infra/lambda/index.mjs` + an EventBridge
-  cron rule that dispatches `slack-report.yml` on a schedule.
+  cron rule that dispatches `deploy-report-s3-cloudfront.yml` on a schedule.
 - `ai-pr-review.yml` runs AI-assisted PR review (`ai-pr-review.prompt.md`) via
   the public `anthropics/claude-code-action`.
 
@@ -89,8 +87,7 @@ npm test                 # run everything
 npm run test:smoke       # @smoke only
 npm run test:qa          # ENV=qa
 npm run test:headed      # watch the browser
-npm run report           # open the last HTML report
-npm run slack:post       # post summary.json to Slack
+npm run report           # open the last Playwright HTML report
 ```
 
 ## 7. Extending to a real app (checklist)

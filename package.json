@@ -1,7 +1,7 @@
 {
   "name": "sauce-demo-automation",
   "version": "1.0.0",
-  "description": "Playwright + TypeScript UI automation — username/password + MFA login, Slack reporting, AWS Lambda/EventBridge scheduling, S3/CloudFront report hosting, AI-assist PR review.",
+  "description": "Playwright + TypeScript UI automation for saucedemo.com — page-object suite, custom HTML report, AWS Lambda/EventBridge scheduling, S3/CloudFront report hosting, AI-assist PR review.",
   "type": "commonjs",
   "main": "playwright.config.ts",
   "directories": {
@@ -22,8 +22,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "slack:post": "tsx .github/scripts/postSlackResults.ts"
+    "format:check": "prettier --check ."
   },
   "keywords": [
     "playwright",

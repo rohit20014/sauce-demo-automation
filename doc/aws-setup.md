@@ -24,17 +24,23 @@ aws cloudformation describe-stacks --stack-name pw-report-hosting \
   --query "Stacks[0].Outputs" --output table
 ```
 
-Put `BucketName` into the `REPORT_BUCKET` variable, `DistributionId` into
-`CLOUDFRONT_DISTRIBUTION_ID`, and use `ReportUrl` as `REPORT_URL` (so the Slack
-message links to the report). The `deploy-report-s3-cloudfront.yml` workflow then
-syncs `playwright-report/` to S3 and invalidates the cache after each run.
+Put `BucketName` into the `REPORT_BUCKET` variable and `DistributionId` into
+`CLOUDFRONT_DISTRIBUTION_ID`. The `deploy-report-s3-cloudfront.yml` workflow then
+runs the suite, assembles the custom report (`custom-report/` at the root, the
+full Playwright report under `/playwright/`), syncs it to S3, and invalidates the
+CloudFront cache after each run.
+
+> **Using your own bucket?** You don't have to deploy this template. Create (or
+> reuse) your personal S3 bucket, set up a CloudFront distribution in front of it,
+> then just set the `REPORT_BUCKET` and `CLOUDFRONT_DISTRIBUTION_ID` repository
+> variables (and the `AWS_DEPLOY_ROLE_ARN` secret) — the workflow does the rest.
 
 ## 2. Scheduler — Lambda + EventBridge
 
 `lambda-eventbridge.yaml` creates a small Node.js 20 Lambda
 (`infra/lambda/index.mjs`) and an EventBridge cron rule. On schedule, the Lambda
-calls the GitHub API to `workflow_dispatch` the `slack-report.yml` workflow — so
-the heavy Playwright run happens on a GitHub runner, not in Lambda.
+calls the GitHub API to `workflow_dispatch` the `deploy-report-s3-cloudfront.yml`
+workflow — so the heavy Playwright run happens on a GitHub runner, not in Lambda.
 
 Deployment is automated by `.github/workflows/aws-lambda-eventbridge.yml`
 (packages the Lambda, uploads to `LAMBDA_CODE_BUCKET`, deploys the stack). To

@@ -7,9 +7,9 @@ architecture. Where they conflict, `constitution.md` wins.
 ## What this project is
 
 A config-driven **Playwright + TypeScript** UI-automation suite. It logs in as
-one or more **roles** (username/password or MFA/TOTP), runs tests, and reports
-results (Slack, HTML report published to S3/CloudFront). CI runs on GitHub
-Actions; a Lambda on an EventBridge schedule triggers scheduled runs.
+one or more **roles** (username/password or MFA/TOTP), runs tests, and produces a
+custom HTML report published to S3/CloudFront. CI runs on GitHub Actions; a
+Lambda on an EventBridge schedule triggers scheduled runs.
 
 ## Golden rules
 
@@ -42,15 +42,14 @@ perform real logins against real users and are slow/rate-limited.
 
 ## Where things live
 
-| Concern                  | Location                                        |
-| ------------------------ | ----------------------------------------------- |
-| Login (basic + MFA)      | `pages/loginPage.ts`, `utilities/otpService.ts` |
-| Session persistence      | `fixture/login.ts`, `utilities/session.ts`      |
-| Roles & credentials      | `config/roles.json`, `utilities/env.ts`         |
-| Custom summary reporter  | `reporters/summaryReporter.ts`                  |
-| Slack reporting          | `.github/scripts/postSlackResults.ts`           |
-| AWS infra (Lambda/S3/CF) | `infra/`                                        |
-| CI / workflows           | `.github/workflows/`                            |
+| Concern                   | Location                                        |
+| ------------------------- | ----------------------------------------------- |
+| Login (basic + MFA)       | `pages/loginPage.ts`, `utilities/otpService.ts` |
+| Session persistence       | `fixture/login.ts`, `utilities/session.ts`      |
+| Roles & credentials       | `config/roles.json`, `utilities/env.ts`         |
+| Custom report (JSON+HTML) | `reporters/summaryReporter.ts`                  |
+| AWS infra (Lambda/S3/CF)  | `infra/`                                        |
+| CI / workflows            | `.github/workflows/`                            |
 
 ## Adding a new role
 

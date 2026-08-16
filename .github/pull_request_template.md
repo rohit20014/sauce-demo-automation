@@ -6,7 +6,7 @@
 
 - [ ] New test(s) / coverage
 - [ ] Page object / fixture / utility change
-- [ ] CI / infra (workflows, AWS, Slack)
+- [ ] CI / infra (workflows, AWS)
 - [ ] Refactor / cleanup
 - [ ] Docs
 

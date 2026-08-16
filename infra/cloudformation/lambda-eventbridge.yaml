@@ -25,7 +25,7 @@ Parameters:
     Description: "owner/repo of the automation repository."
   GitHubWorkflow:
     Type: String
-    Default: "slack-report.yml"
+    Default: "deploy-report-s3-cloudfront.yml"
   GitHubRef:
     Type: String
     Default: "main"

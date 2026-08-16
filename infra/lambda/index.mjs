@@ -3,7 +3,7 @@
  *
  * It does NOT run Playwright itself (browsers are too heavy for a plain Lambda);
  * instead it dispatches this repo's GitHub Actions workflow (workflow_dispatch),
- * which runs the suite on a proper runner and reports to Slack. This keeps the
+ * which runs the suite on a proper runner and publishes the report. This keeps the
  * scheduler cheap and the test execution where the browsers already live.
  *
  * Runtime: nodejs20.x (global fetch, ESM). No external dependencies.
@@ -11,7 +11,7 @@
  * Required environment variables (wired by the CloudFormation template):
  *   GH_API_BASE   - e.g. https://api.github.com  (or GitHub Enterprise: https://github.example.com/api/v3)
  *   GH_REPO       - "owner/repo"
- *   GH_WORKFLOW   - workflow file name, e.g. "slack-report.yml"
+ *   GH_WORKFLOW   - workflow file name, e.g. "deploy-report-s3-cloudfront.yml"
  *   GH_REF        - git ref to run on, e.g. "main"
  *   GH_TOKEN      - a PAT/token with "actions: write" (store in Secrets Manager; injected as env)
  *   TARGET_ENV    - optional workflow input, e.g. "qa"
@@ -21,7 +21,7 @@ export const handler = async (event) => {
   const {
     GH_API_BASE = "https://api.github.com",
     GH_REPO,
-    GH_WORKFLOW = "slack-report.yml",
+    GH_WORKFLOW = "deploy-report-s3-cloudfront.yml",
     GH_REF = "main",
     GH_TOKEN,
     TARGET_ENV = "qa",

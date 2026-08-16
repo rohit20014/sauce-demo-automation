@@ -90,11 +90,14 @@ npm run format                # prettier --write
 npm run format:check          # prettier --check (used in CI)
 ```
 
-### Reporting
+### Reports
 
-```bash
-npm run slack:post            # post summary.json to Slack (needs Slack secrets)
-```
+Every run produces:
+
+- **`custom-report/index.html`** — a self-contained, styled HTML report (the one
+  published to S3/CloudFront).
+- **`summary.json`** — a machine-readable summary.
+- **`playwright-report/`** — the full interactive Playwright report (`npm run report`).
 
 ## Project layout
 
@@ -103,11 +106,11 @@ config/     roles.json (STANDARD_USER) + role resolution
 env/        qa.env (public SauceDemo creds) + example
 fixture/    globalSetup (logs in + saves session), extended test, tags
 pages/      basePage, loginPage, inventoryPage, cartPage, checkoutPage
-reporters/  summaryReporter → summary.json
+reporters/  summaryReporter → summary.json + custom-report/index.html
 tests/ui/   login, cart, inventory, logout specs
 utilities/  env, session, otp, screenshots, errors
 infra/      AWS: Lambda scheduler + CloudFormation (S3/CloudFront, Lambda/EventBridge)
-.github/    CI, Slack reporting, AWS deploy, AI PR review workflows
+.github/    CI, AWS deploy (S3/CloudFront), AI PR review workflows
 ```
 
 See `AGENTS.md` for the architecture and `CLAUDE.md` / `constitution.md` for the
@@ -125,6 +128,6 @@ working principles.
 ## CI
 
 GitHub Actions workflows are included and documented in `doc/ci-setup.md`
-(CI checks, scheduled Slack reporting, AWS Lambda/EventBridge scheduling,
-S3/CloudFront report hosting, and AI-assisted PR review). They activate once you
-add the corresponding repository secrets.
+(CI checks, AWS Lambda/EventBridge scheduling, S3/CloudFront report hosting, and
+AI-assisted PR review). They activate once you add the corresponding repository
+secrets/variables.

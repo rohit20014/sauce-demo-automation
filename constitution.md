@@ -46,5 +46,5 @@ conflict. Keep it short; change it deliberately.
 
 1. Every automated run produces a machine-readable summary and a human-readable
    report.
-2. Results are surfaced where the team already looks (Slack), with a link to the
-   full report.
+2. The report is published to a durable, shareable location (S3 + CloudFront) so
+   anyone can view the latest results.

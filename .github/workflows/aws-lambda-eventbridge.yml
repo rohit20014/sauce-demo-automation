@@ -69,7 +69,7 @@ jobs:
               CodeKey="$CODE_KEY" \
               GitHubApiBase="${{ github.api_url }}" \
               GitHubRepo="${{ github.repository }}" \
-              GitHubWorkflow="slack-report.yml" \
+              GitHubWorkflow="deploy-report-s3-cloudfront.yml" \
               GitHubRef="main" \
               GitHubToken="${{ secrets.GH_DISPATCH_TOKEN }}" \
               TargetEnv="${{ vars.TARGET_ENV || 'qa' }}" \
