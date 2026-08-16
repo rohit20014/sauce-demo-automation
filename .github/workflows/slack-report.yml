@@ -1,0 +1,83 @@
+name: Slack Report
+
+# Automated Slack reporting for a GitHub Actions run.
+#
+# Runs the Playwright suite on a schedule (or on demand), then posts the results
+# to Slack via .github/scripts/postSlackResults.ts. Works with EITHER an incoming
+# webhook (SLACK_WEBHOOK_URL) or a bot token (SLACK_AUTH_TOKEN + SLACK_CHANNEL_ID).
+#
+# Required secrets (set whichever pair you use):
+#   SLACK_WEBHOOK_URL                    — incoming webhook, OR
+#   SLACK_AUTH_TOKEN + SLACK_CHANNEL_ID  — bot token + channel
+# Plus your app credentials as secrets (see .env.example): LOGIN_URL, *_USERNAME,
+#   *_PASSWORD, *_TOTP_SEED, etc.
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Target environment"
+        type: choice
+        options: [qa, prod]
+        default: qa
+      grep:
+        description: "Tag filter (e.g. @smoke, @regression)"
+        default: "@smoke"
+  schedule:
+    # 07:00 UTC every weekday.
+    - cron: "0 7 * * 1-5"
+
+jobs:
+  test-and-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ENV: ${{ inputs.env || 'qa' }}
+      CI: "true"
+      # App + role credentials (mirror the keys in .env.example).
+      LOGIN_URL: ${{ secrets.LOGIN_URL }}
+      AFTER_LOGIN_URL: ${{ secrets.AFTER_LOGIN_URL }}
+      AFTER_LOGOUT_URL: ${{ secrets.AFTER_LOGOUT_URL }}
+      AUTH_MODE: ${{ secrets.AUTH_MODE }}
+      OTP_ENDPOINT: ${{ secrets.OTP_ENDPOINT }}
+      STANDARD_USER_USERNAME: ${{ secrets.STANDARD_USER_USERNAME }}
+      STANDARD_USER_PASSWORD: ${{ secrets.STANDARD_USER_PASSWORD }}
+      ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      ADMIN_TOTP_SEED: ${{ secrets.ADMIN_TOTP_SEED }}
+      # Slack (provide one style or the other).
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      SLACK_AUTH_TOKEN: ${{ secrets.SLACK_AUTH_TOKEN }}
+      SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Run tests
+        id: tests
+        continue-on-error: true
+        run: npx playwright test --grep "${{ inputs.grep || '@smoke' }}"
+
+      - name: Post results to Slack
+        if: ${{ !cancelled() }}
+        run: npm run slack:post
+
+      - name: Upload report artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ env.ENV }}
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Fail job if tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

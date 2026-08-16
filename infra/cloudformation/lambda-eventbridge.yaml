@@ -1,0 +1,100 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Scheduler Lambda + Amazon EventBridge rule that dispatches the Playwright
+  GitHub Actions workflow on a cron schedule.
+
+Parameters:
+  FunctionName:
+    Type: String
+    Default: pw-automation-scheduler
+  ScheduleExpression:
+    Type: String
+    Default: "cron(0 7 ? * MON-FRI *)" # 07:00 UTC weekdays
+    Description: EventBridge schedule expression (cron or rate).
+  CodeBucket:
+    Type: String
+    Description: S3 bucket holding the packaged Lambda zip (uploaded by the deploy workflow).
+  CodeKey:
+    Type: String
+    Description: S3 key of the packaged Lambda zip.
+  GitHubApiBase:
+    Type: String
+    Default: "https://api.github.com"
+  GitHubRepo:
+    Type: String
+    Description: "owner/repo of the automation repository."
+  GitHubWorkflow:
+    Type: String
+    Default: "slack-report.yml"
+  GitHubRef:
+    Type: String
+    Default: "main"
+  GitHubToken:
+    Type: String
+    NoEcho: true
+    Description: Token with actions:write. Prefer injecting from Secrets Manager at deploy time.
+  TargetEnv:
+    Type: String
+    Default: "qa"
+  TestGrep:
+    Type: String
+    Default: "@regression"
+
+Resources:
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  SchedulerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref FunctionName
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Timeout: 30
+      MemorySize: 128
+      Role: !GetAtt SchedulerRole.Arn
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref CodeKey
+      Environment:
+        Variables:
+          GH_API_BASE: !Ref GitHubApiBase
+          GH_REPO: !Ref GitHubRepo
+          GH_WORKFLOW: !Ref GitHubWorkflow
+          GH_REF: !Ref GitHubRef
+          GH_TOKEN: !Ref GitHubToken
+          TARGET_ENV: !Ref TargetEnv
+          TEST_GREP: !Ref TestGrep
+
+  ScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "${FunctionName}-schedule"
+      ScheduleExpression: !Ref ScheduleExpression
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt SchedulerFunction.Arn
+          Id: SchedulerFunctionTarget
+
+  PermissionForEvents:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SchedulerFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ScheduleRule.Arn
+
+Outputs:
+  FunctionArn:
+    Value: !GetAtt SchedulerFunction.Arn
+  ScheduleRuleArn:
+    Value: !GetAtt ScheduleRule.Arn

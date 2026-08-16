@@ -1,0 +1,76 @@
+name: Publish Report to S3 + CloudFront
+
+# Publishes the Playwright HTML report to a private S3 bucket fronted by
+# CloudFront. Two entry points:
+#   1. workflow_run — automatically after the "Slack Report" workflow finishes.
+#   2. workflow_dispatch — publish a report you rebuild here on demand.
+#
+# The S3 bucket + CloudFront distribution are provisioned by
+# infra/cloudformation/s3-cloudfront.yaml (deploy it once; see doc/aws-setup.md).
+#
+# Required GitHub configuration:
+#   Secrets:    AWS_DEPLOY_ROLE_ARN
+#   Variables:  AWS_REGION, REPORT_BUCKET, CLOUDFRONT_DISTRIBUTION_ID
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Slack Report"]
+    types: [completed]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      REPORT_BUCKET: ${{ vars.REPORT_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Prefer the report produced by the triggering "Slack Report" run.
+      - name: Download report artifact from triggering run
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          pattern: playwright-report-*
+          path: downloaded
+
+      - name: Stage report directory
+        id: stage
+        run: |
+          set -e
+          if [ -d downloaded ] && [ -n "$(ls -A downloaded 2>/dev/null)" ]; then
+            # download-artifact nests each artifact in its own folder; find index.html.
+            SRC=$(dirname "$(find downloaded -name index.html | head -n1)")
+            echo "dir=$SRC" >> "$GITHUB_OUTPUT"
+          elif [ -d playwright-report ]; then
+            echo "dir=playwright-report" >> "$GITHUB_OUTPUT"
+          else
+            echo "No report found to publish." >&2
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Sync report to S3
+        run: |
+          PREFIX="reports/${GITHUB_RUN_ID}"
+          aws s3 sync "${{ steps.stage.outputs.dir }}" "s3://${REPORT_BUCKET}/${PREFIX}" --delete
+          # Also publish as the "latest" report at the root.
+          aws s3 sync "${{ steps.stage.outputs.dir }}" "s3://${REPORT_BUCKET}/" --delete --exclude "reports/*"
+          echo "Published to s3://${REPORT_BUCKET}/${PREFIX}"
+
+      - name: Invalidate CloudFront cache
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"

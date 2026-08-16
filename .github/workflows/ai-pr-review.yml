@@ -1,0 +1,59 @@
+# AI-assisted PR review, powered by the public Claude Code GitHub Action.
+#
+# Two ways it runs:
+#   1. AUTOMATIC review when a PR is opened, reopened, or marked ready for review.
+#      It follows the review prompt in .github/workflows/ai-pr-review.prompt.md.
+#   2. ON MENTION — say "@claude ..." in an issue, an issue comment, a PR review,
+#      or a PR review comment and it responds in a comment (and may push a branch
+#      with suggested changes).
+#
+# It will NOT merge or formally approve PRs — those are left to humans.
+#
+# Required repo configuration:
+#   Secret:  ANTHROPIC_API_KEY   (from https://console.anthropic.com/)
+#
+# Docs: https://github.com/anthropics/claude-code-action
+
+name: AI PR Review
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+jobs:
+  claude:
+    # Automatic on PR open/reopen/ready (skip bots); mention-triggered elsewhere.
+    if: |
+      (github.event_name == 'pull_request' && !endsWith(github.actor, '[bot]')) ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # On PR events, run an automatic review using our prompt file. On
+          # @claude mentions, leave the prompt empty so the action responds to
+          # the comment interactively.
+          prompt: ${{ github.event_name == 'pull_request' && 'Review this pull request following the guidelines in .github/workflows/ai-pr-review.prompt.md, and post your review as a PR comment.' || '' }}
+          claude_args: "--allowedTools Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(node:*)"

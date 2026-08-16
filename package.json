@@ -1,0 +1,54 @@
+{
+  "name": "sauce-demo-automation",
+  "version": "1.0.0",
+  "description": "Playwright + TypeScript UI automation — username/password + MFA login, Slack reporting, AWS Lambda/EventBridge scheduling, S3/CloudFront report hosting, AI-assist PR review.",
+  "type": "commonjs",
+  "main": "playwright.config.ts",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "prepare": "husky || true",
+    "setup": "npm install && npx playwright install chromium",
+    "install:browsers": "npx playwright install",
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:regression": "playwright test --grep @regression",
+    "test:headed": "playwright test --headed",
+    "test:qa": "cross-env ENV=qa playwright test",
+    "test:prod": "cross-env ENV=prod playwright test",
+    "report": "playwright show-report",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "slack:post": "tsx .github/scripts/postSlackResults.ts"
+  },
+  "keywords": [
+    "playwright",
+    "typescript",
+    "e2e",
+    "ui-automation",
+    "mfa",
+    "totp"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "otplib": "^12.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.10.0",
+    "cross-env": "^7.0.3",
+    "dotenv": "^16.4.7",
+    "eslint": "^9.18.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0"
+  }
+}

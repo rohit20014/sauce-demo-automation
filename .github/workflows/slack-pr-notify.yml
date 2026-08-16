@@ -1,0 +1,54 @@
+name: Slack PR Notify
+
+# Fires on PR open/reopen and on review requests, posting to a Slack channel via
+# the Slack Web API (chat.postMessage). Reuses SLACK_AUTH_TOKEN + SLACK_CHANNEL_ID.
+# No-ops (does not fail) if the token is unset.
+
+on:
+  pull_request:
+    types: [opened, reopened, review_requested]
+
+jobs:
+  notify-slack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Slack
+        env:
+          SLACK_AUTH_TOKEN: ${{ secrets.SLACK_AUTH_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
+          EVENT_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPO_FULL_NAME: ${{ github.repository }}
+          REQUESTED_REVIEWER: ${{ github.event.requested_reviewer.login }}
+          REQUESTED_TEAM: ${{ github.event.requested_team.name }}
+        run: |
+          set -e
+          if [ -z "$SLACK_AUTH_TOKEN" ] || [ -z "$SLACK_CHANNEL_ID" ]; then
+            echo "SLACK_AUTH_TOKEN/SLACK_CHANNEL_ID not set; skipping."
+            exit 0
+          fi
+
+          if [ "$EVENT_ACTION" = "opened" ] || [ "$EVENT_ACTION" = "reopened" ]; then
+            TEXT="📬 *New PR* on \`$REPO_FULL_NAME\`: <$PR_URL|#$PR_NUMBER $PR_TITLE> — by $PR_AUTHOR"
+          elif [ "$EVENT_ACTION" = "review_requested" ]; then
+            if [ -n "$REQUESTED_REVIEWER" ]; then REVIEWER="$REQUESTED_REVIEWER";
+            elif [ -n "$REQUESTED_TEAM" ]; then REVIEWER="team $REQUESTED_TEAM";
+            else REVIEWER="(unspecified)"; fi
+            TEXT="👀 *Review requested* on \`$REPO_FULL_NAME\`: <$PR_URL|#$PR_NUMBER $PR_TITLE> — reviewer: $REVIEWER"
+          else
+            exit 0
+          fi
+
+          RESPONSE=$(curl -sS -X POST \
+            -H "Authorization: Bearer $SLACK_AUTH_TOKEN" \
+            -H 'Content-type: application/json; charset=utf-8' \
+            --data "$(jq -n --arg channel "$SLACK_CHANNEL_ID" --arg text "$TEXT" '{channel: $channel, text: $text}')" \
+            https://slack.com/api/chat.postMessage)
+          echo "$RESPONSE" | jq .
+          if [ "$(echo "$RESPONSE" | jq -r '.ok')" != "true" ]; then
+            echo "Slack API error: $(echo "$RESPONSE" | jq -r '.error')"
+            exit 1
+          fi

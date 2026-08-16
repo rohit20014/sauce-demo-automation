@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+**/dist/
+*.tsbuildinfo
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+test-results.json
+summary.json
+
+# Auth sessions & artifacts (may contain secrets/PII — never commit)
+/storageState/
+/artifacts/
+
+# Environment files (contain secrets)
+.env
+env/*.env
+!env/*.env.example
+# SauceDemo uses public demo credentials, so this env file is committed on purpose.
+!env/qa.env
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

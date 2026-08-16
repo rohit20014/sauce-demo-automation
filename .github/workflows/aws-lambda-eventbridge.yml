@@ -1,0 +1,81 @@
+name: Deploy Lambda + EventBridge
+
+# Packages the scheduler Lambda (infra/lambda/index.mjs) and deploys it together
+# with an Amazon EventBridge cron rule via CloudFormation. The rule periodically
+# invokes the Lambda, which dispatches the Playwright test workflow.
+#
+# Auth: OIDC into AWS (recommended). Configure an IAM role that trusts this repo
+# and grants CloudFormation/Lambda/Events/IAM/S3 as needed.
+#
+# Required GitHub configuration:
+#   Secrets:    AWS_DEPLOY_ROLE_ARN, GH_DISPATCH_TOKEN (a token with actions:write)
+#   Variables:  AWS_REGION, LAMBDA_CODE_BUCKET, TARGET_ENV (optional)
+
+on:
+  workflow_dispatch:
+    inputs:
+      schedule:
+        description: "EventBridge schedule expression"
+        default: "cron(0 7 ? * MON-FRI *)"
+  push:
+    branches: [main]
+    paths:
+      - "infra/lambda/**"
+      - "infra/cloudformation/lambda-eventbridge.yaml"
+      - ".github/workflows/aws-lambda-eventbridge.yml"
+
+permissions:
+  id-token: write # for AWS OIDC
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      STACK_NAME: pw-automation-scheduler
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      CODE_BUCKET: ${{ vars.LAMBDA_CODE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package Lambda
+        run: |
+          set -e
+          mkdir -p dist
+          cp infra/lambda/index.mjs dist/index.mjs
+          # index.mjs is dependency-free (uses global fetch), so we can zip it directly.
+          (cd dist && zip -q -r ../lambda.zip index.mjs)
+          echo "CODE_KEY=lambda/${GITHUB_SHA}.zip" >> "$GITHUB_ENV"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload Lambda package to S3
+        run: aws s3 cp lambda.zip "s3://${CODE_BUCKET}/${CODE_KEY}"
+
+      - name: Deploy CloudFormation stack
+        run: |
+          aws cloudformation deploy \
+            --stack-name "$STACK_NAME" \
+            --template-file infra/cloudformation/lambda-eventbridge.yaml \
+            --capabilities CAPABILITY_IAM \
+            --parameter-overrides \
+              FunctionName="$STACK_NAME" \
+              ScheduleExpression="${{ inputs.schedule || 'cron(0 7 ? * MON-FRI *)' }}" \
+              CodeBucket="$CODE_BUCKET" \
+              CodeKey="$CODE_KEY" \
+              GitHubApiBase="${{ github.api_url }}" \
+              GitHubRepo="${{ github.repository }}" \
+              GitHubWorkflow="slack-report.yml" \
+              GitHubRef="main" \
+              GitHubToken="${{ secrets.GH_DISPATCH_TOKEN }}" \
+              TargetEnv="${{ vars.TARGET_ENV || 'qa' }}" \
+              TestGrep="@regression"
+
+      - name: Show outputs
+        run: |
+          aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs" --output table

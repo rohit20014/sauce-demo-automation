@@ -1,0 +1,10 @@
+{
+  "roles": [
+    {
+      "key": "STANDARD_USER",
+      "name": "Standard User",
+      "authMode": "basic",
+      "description": "The normal SauceDemo user (standard_user) used for the happy-path flows."
+    }
+  ]
+}
