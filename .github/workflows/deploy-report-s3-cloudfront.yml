@@ -76,7 +76,14 @@ jobs:
           aws s3 sync site "s3://${REPORT_BUCKET}/" --delete --exclude "reports/*"
 
       - name: Invalidate CloudFront cache
+        # Skipped until a CloudFront distribution exists (phase 1 is S3-only).
+        if: env.DISTRIBUTION_ID != ''
         run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
+
+      - name: Report location
+        run: |
+          echo "Report synced to s3://${REPORT_BUCKET}/ (latest) and s3://${REPORT_BUCKET}/reports/${GITHUB_RUN_ID}/"
+          echo "Once CloudFront is set up, index.html will be served at the distribution root."
 
       - name: Fail job if tests failed
         if: steps.tests.outcome == 'failure'
