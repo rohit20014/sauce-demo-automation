@@ -7,6 +7,10 @@ Scaffolded with [`create-pw-automation`](https://github.com/rohit20014/create-pw
 and adapted to SauceDemo (single-step username/password login, product/cart/checkout
 page objects, and role-based session reuse).
 
+**📊 Live report:** https://d35if8jz9dq0x1.cloudfront.net/ — the latest run's
+custom HTML report, published automatically to AWS S3 + CloudFront by the
+`Publish Report to S3 + CloudFront` workflow.
+
 ## Quick start
 
 ```bash

@@ -84,7 +84,11 @@ jobs:
       - name: Report location
         run: |
           echo "Report synced to s3://${REPORT_BUCKET}/ (latest) and s3://${REPORT_BUCKET}/reports/${GITHUB_RUN_ID}/"
-          echo "Once CloudFront is set up, index.html will be served at the distribution root."
+          if [ -n "$DISTRIBUTION_ID" ]; then
+            echo "CloudFront cache invalidated — the latest report is live at the distribution root."
+          else
+            echo "Set the CLOUDFRONT_DISTRIBUTION_ID variable to serve the report via CloudFront."
+          fi
 
       - name: Fail job if tests failed
         if: steps.tests.outcome == 'failure'
