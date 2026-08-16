@@ -15,6 +15,9 @@ name: Publish Report to S3 + CloudFront
 on:
   workflow_dispatch:
     inputs:
+      env:
+        description: "Target environment (loads env/<env>.env)"
+        default: "qa"
       grep:
         description: "Tag filter (e.g. @smoke, @regression). Empty = all."
         default: ""
@@ -32,6 +35,7 @@ jobs:
     timeout-minutes: 60
     env:
       CI: "true"
+      ENV: ${{ inputs.env || 'qa' }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       REPORT_BUCKET: ${{ vars.REPORT_BUCKET }}
       DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}

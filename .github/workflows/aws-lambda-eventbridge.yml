@@ -1,8 +1,15 @@
 name: Deploy Lambda + EventBridge
 
+# OPTIONAL SHOWCASE — not active by default. This demonstrates AWS-driven
+# scheduling as an alternative to a GitHub `schedule:` cron. It is NOT deployed
+# unless you deliberately run it AND complete the extra setup below
+# (GH_DISPATCH_TOKEN, LAMBDA_CODE_BUCKET, and expanded IAM permissions on the
+# deploy role). Nothing here executes on its own.
+#
 # Packages the scheduler Lambda (infra/lambda/index.mjs) and deploys it together
 # with an Amazon EventBridge cron rule via CloudFormation. The rule periodically
-# invokes the Lambda, which dispatches the Playwright test workflow.
+# invokes the Lambda, which dispatches the Playwright test workflow (it sends the
+# `env` and `grep` inputs that deploy-report-s3-cloudfront.yml accepts).
 #
 # Auth: OIDC into AWS (recommended). Configure an IAM role that trusts this repo
 # and grants CloudFormation/Lambda/Events/IAM/S3 as needed.
