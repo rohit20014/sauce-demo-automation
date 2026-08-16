@@ -18,8 +18,9 @@ on:
       grep:
         description: "Tag filter (e.g. @smoke, @regression). Empty = all."
         default: ""
-  schedule:
-    - cron: "0 7 * * 1-5" # 07:00 UTC weekdays
+  # Uncomment to run automatically on a schedule (07:00 UTC, weekdays):
+  # schedule:
+  #   - cron: "0 7 * * 1-5"
 
 permissions:
   id-token: write # for AWS OIDC
